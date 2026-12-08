@@ -64,7 +64,7 @@ def build_generation_prompt(topic: str, style: str = "emo parody", line_count:
     # "Write an 8-line emo parody song about database indexes..."
 
     return f'''
-        Write an {line_count}-line {style} parody song about {topic}.
+        Write a {line_count}-line {style} parody song about {topic}.
         
         Requirements:
         {[f"- {req}\n" for req in extra_req]}
