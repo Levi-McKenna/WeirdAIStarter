@@ -8,15 +8,17 @@ reference models, checkpointing, and distributed rollout collection.
 from __future__ import annotations
 from dataclasses import dataclass, field
 from statistics import pstdev, mean
-from typing import Any, Callable, Iterable, Optional, Protocol
+from typing import Any, Callable, Iterable, Iterator, Optional, Protocol
 import pprint
 import torch
+from torch.nn import Parameter
 
 GenerationFunction = Callable[..., str]
 EvaluationFunction = Callable[[str], dict]
 
 class PolicyModelLike(Protocol):
-    def parameters(self): ...
+    def parameters(self, recurse: bool = True) -> Iterator[Parameter]: ...
+    def forward(self, x) -> Iterator[Parameter]: ...
 
 @dataclass
 class Rollout:
@@ -59,7 +61,7 @@ def compute_group_advantages(rewards: Iterable[float], *, normalize: bool=False,
 
 def generate_rollouts(prompt: str, generation_func: GenerationFunction, *, num_rollouts: int=4,
                       temperature: float=1.0, top_p: Optional[float]=None, max_new_tokens: int=120,
-                      **kwargs: Any) -> list[str]:
+                      model: Optional[PolicyModelLike] = None, tokenizer: Optional[Any] = None, **kwargs: Any) -> list[str]:
     """Generate multiple rollouts from the same prompt."""
     # TODO: validate num_rollouts >= 1, call generation_func repeatedly, forward sampling args.
     if num_rollouts < 1:
@@ -68,7 +70,8 @@ def generate_rollouts(prompt: str, generation_func: GenerationFunction, *, num_r
     rollouts = []
     for _ in range(num_rollouts):
         rollouts.append(
-            generation_func(prompt, temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
+            generation_func(prompt, model=model, tokenizer=tokenizer, temperature=temperature,
+                            top_p=top_p, max_new_tokens=max_new_tokens)
         )
     return rollouts
 
@@ -145,8 +148,8 @@ def build_rollout_records(prompt: str, texts: list[str], evaluations: list[dict]
 
 def mini_grpo_update(*, prompt: str, model: PolicyModelLike, optimizer: torch.optim.Optimizer,
                      generation_func: GenerationFunction, evaluation_func: EvaluationFunction,
-                     logprob_func: Callable[[str, str], torch.Tensor], num_rollouts: int=4,
-                     score_key: str="overall_score", normalize_advantages: bool=False,
+                     logprob_func: Callable[[str, str], torch.Tensor], tokenizer: Optional[Any] = None,
+                     num_rollouts: int=4, score_key: str="overall_score", normalize_advantages: bool=False,
                      temperature: float=1.0, top_p: Optional[float]=None, max_new_tokens: int=120,
                      gradient_clip_norm: Optional[float]=None, **kwargs: Any) -> MiniGRPOResult:
     """Run one educational mini-GRPO update."""
@@ -155,7 +158,8 @@ def mini_grpo_update(*, prompt: str, model: PolicyModelLike, optimizer: torch.op
     optimizer.zero_grad()
 
     texts = generate_rollouts(prompt, generation_func=generation_func, temperature=temperature, top_p=top_p,
-                              max_new_tokens=max_new_tokens, num_rollouts=num_rollouts)
+                              max_new_tokens=max_new_tokens, num_rollouts=num_rollouts, model=model,
+                              tokenizer=tokenizer)
     evals, rewards = evaluate_rollouts(texts, evaluation_func, score_key=score_key)
     advantages = compute_group_advantages(rewards, normalize=normalize_advantages)
     log_probs = torch.stack([logprob_func(prompt, text) for text in texts])
@@ -172,6 +176,7 @@ def mini_grpo_update(*, prompt: str, model: PolicyModelLike, optimizer: torch.op
         optimizer_step_completed=True
     )
 
+
 def summarize_mini_grpo_result(result: MiniGRPOResult) -> str:
     """Create a readable summary of one mini-GRPO update."""
     # TODO: include prompt, loss, avg reward/advantage, rollout details, optimizer status.
@@ -184,10 +189,10 @@ def summarize_mini_grpo_result(result: MiniGRPOResult) -> str:
         Average Advantage: {result.advantage_average},
 
         Rollout Details:
-            {[
+            {pprint.pformat([
                 f"""
                 Text: {rollout.text},
-                Evaluation: {pprint.pformat(rollout.evaluation)}
+                Evaluation: {rollout.evaluation}
                 Reward: {rollout.reward}
                 Advantage: {rollout.advantage}
                 Sequence Level Log Prob: {rollout.logprob}
@@ -195,7 +200,7 @@ def summarize_mini_grpo_result(result: MiniGRPOResult) -> str:
 
                 """
                 for rollout in result.rollouts
-            ]}
+            ])}
 
         Optimizer Step Complete: {result.optimizer_step_completed}
     """

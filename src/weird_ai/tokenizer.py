@@ -1,3 +1,5 @@
+import json
+
 class SimpleCharacterTokenizer:
     """
     Build a simple character tokenizer
@@ -35,4 +37,11 @@ class SimpleCharacterTokenizer:
         will return cab
         """
         return "".join(self.itos[token] for token in tokens)
+
+    def serialize(self, out_dir="models/weird-ai-final/tokenizer.json"):
+        with open(out_dir, "w", encoding="utf-8") as f:
+            json.dump({
+                "stoi": self.stoi,
+                "itos": self.itos
+            }, f, indent=4)
     

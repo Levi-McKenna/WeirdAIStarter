@@ -10,9 +10,10 @@ SAMPLE_LYRICS_FILE = PROCESSED_DATA_DIR / "lyrics_sample.txt"
 TOKENS_FILE = PROCESSED_DATA_DIR / "tokens.txt"
 
 WEIRD_AI_CFG = {
-    "emb_dim": 768,
-    "context_length": 1024,
-    "n_layers": 12,
-    "drop_rate": 0.1,
+    "emb_dim": 256,
+    "context_length": 128,
+    "num_layers": 4,
+    "num_heads": 1,
+    "dropout": 0.1,
     "qkv_bias": False
 }

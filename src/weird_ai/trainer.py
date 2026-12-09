@@ -97,47 +97,50 @@ def train_model_simple(
     # Move model to the selected device.
 
     model.to(device)
-    for epoch in range(num_epochs):
-
-        # TODO:
-        # Put model in training mode.
-        model.train()
-
-        for input_batch, target_batch in train_loader:
+    try:
+        for epoch in range(num_epochs):
 
             # TODO:
-            # 1. Reset gradients with optimizer.zero_grad().
-            # 2. Calculate loss for this batch.
-            # 3. Run backpropagation with loss.backward().
-            # 4. Update model weights with optimizer.step().
-            # 5. Update tokens_seen.
-            # 6. Update global_step.
-            optimizer.zero_grad()
-            loss = calc_loss_batch(input_batch, target_batch, model, device)
-            loss.backward()
-            optimizer.step()
-            tokens_seen += input_batch.numel()
-            global_step += 1
+            # Put model in training mode.
+            model.train()
+
+            for input_batch, target_batch in train_loader:
+
+                # TODO:
+                # 1. Reset gradients with optimizer.zero_grad().
+                # 2. Calculate loss for this batch.
+                # 3. Run backpropagation with loss.backward().
+                # 4. Update model weights with optimizer.step().
+                # 5. Update tokens_seen.
+                # 6. Update global_step.
+                optimizer.zero_grad()
+                loss = calc_loss_batch(input_batch, target_batch, model, device)
+                loss.backward()
+                optimizer.step()
+                tokens_seen += input_batch.numel()
+                global_step += 1
 
 
-            # TODO:
-            # If global_step is divisible by eval_freq:
-            #   1. Evaluate the model.
-            #   2. Store train loss, validation loss, and tokens seen.
-            #   3. Print progress.
-            if global_step % eval_freq == 0:
-                train_loss, val_loss = evaluate_model(model, train_loader,
-                                                      val_loader, device, eval_iter)
-                train_losses.append(train_loss)
-                val_losses.append(val_loss)
-                track_tokens_seen.append(tokens_seen)
-                print(f"Ep {epoch+1}, (Step {global_step:06d}): "
-                    f"Train loss {train_loss:.3f}, Val loss {val_loss:.3f}")
-            # TODO:
-            # At the end of each epoch, generate and print a sample.
-            # This helps visually inspect whether the model is improving.
-            generate_and_print_sample(model, tokenizer, device, start_context,
-                                      context_size)
+                # TODO:
+                # If global_step is divisible by eval_freq:
+                #   1. Evaluate the model.
+                #   2. Store train loss, validation loss, and tokens seen.
+                #   3. Print progress.
+                if global_step % eval_freq == 0:
+                    train_loss, val_loss = evaluate_model(model, train_loader,
+                                                          val_loader, device, eval_iter)
+                    train_losses.append(train_loss)
+                    val_losses.append(val_loss)
+                    track_tokens_seen.append(tokens_seen)
+                    print(f"Ep {epoch+1}, (Step {global_step:06d}): "
+                        f"Train loss {train_loss:.3f}, Val loss {val_loss:.3f}")
+                # TODO:
+                # At the end of each epoch, generate and print a sample.
+                # This helps visually inspect whether the model is improving.
+                generate_and_print_sample(model, tokenizer, device, start_context,
+                                          context_size)
+    except KeyboardInterrupt:
+        pass
     return train_losses, val_losses, track_tokens_seen
 
 
@@ -171,6 +174,7 @@ def save_checkpoint(
     #   train_losses
     #   val_losses
     #   track_tokens_seen
+    
     torch.save({
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
@@ -178,7 +182,7 @@ def save_checkpoint(
         "train_losses": train_losses,
         "val_losses": val_losses,
         "track_tokens_seen": track_tokens_seen
-        }, checkpoint_path)
+    }, checkpoint_path)
 
 
 def load_checkpoint(
